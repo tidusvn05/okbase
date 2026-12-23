@@ -5,7 +5,17 @@ All notable changes to okbase are listed here. The format follows
 [Semantic Versioning](https://semver.org/) (see docs/releasing.md for what counts as a
 breaking change). This file is generated from commit messages by git-cliff.
 
-## [0.2.7] - 2026-11-19
+## [0.2.8] - 2026-12-23
+
+### Bug fixes
+
+- **deps:** calamine 0.40 and other security updates (#75) (7611e67)
+
+## [0.2.7] - 2026-11-20
+
+### Continuous integration
+
+- **release:** ship the vendored ONNX Runtime third-party notices (#65) (0361b45)
 
 ### Dependencies
 
