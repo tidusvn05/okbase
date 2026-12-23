@@ -88,7 +88,8 @@ fn cell_text(c: &Cell) -> String {
         Cell::DateTime(d) if !d.is_duration() => excel_date(d.as_f64()),
         Cell::DateTime(d) => d.as_f64().to_string(),
         Cell::DateTimeIso(s) | Cell::DurationIso(s) => s.clone(),
-        Cell::Error(e) => format!("#{e:?}"),
+        // As the spreadsheet shows it: `#DIV/0!`, `#N/A`.
+        Cell::Error(e) => e.to_string(),
     }
 }
 
@@ -371,5 +372,17 @@ mod tests {
         assert_eq!(s(&[""]), "TEXT");
         assert_eq!(excel_date(46_023.0), "2026-01-01");
         assert_eq!(excel_date(46_023.5), "2026-01-01 12:00:00");
+    }
+
+    #[test]
+    fn error_cells_read_as_the_spreadsheet_shows_them() {
+        use calamine::CellErrorType;
+        assert_eq!(cell_text(&Cell::Error(CellErrorType::Div0)), "#DIV/0!");
+        assert_eq!(cell_text(&Cell::Error(CellErrorType::NA)), "#N/A");
+        // OpenDocument files may name an error in another language.
+        assert_eq!(
+            cell_text(&Cell::Error(CellErrorType::Other("#WERT!".into()))),
+            "#WERT!"
+        );
     }
 }
