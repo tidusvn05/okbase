@@ -210,6 +210,70 @@ fn errors_have_hints() {
 }
 
 #[test]
+fn unknown_commands_are_usage_errors_even_with_json() {
+    let tmp = tempfile::tempdir().unwrap();
+    for args in [
+        vec!["doctro"],
+        vec!["doctro", "--json"],
+        vec!["--json", "doctro"],
+    ] {
+        let out = Command::cargo_bin("okbase")
+            .unwrap()
+            // No okbase-doctro plugin can be found in this empty directory.
+            .env("PATH", tmp.path())
+            .args(&args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {out:?}");
+        assert!(out.stdout.is_empty(), "{args:?}: {out:?}");
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        assert!(stderr.contains("unknown command `doctro`"), "{stderr}");
+        assert!(
+            stderr.contains("no `okbase-doctro` plugin in PATH"),
+            "{stderr}"
+        );
+        assert!(stderr.contains("Usage:"), "{stderr}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn external_plugins_keep_arguments_bundle_and_exit_code() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let plugin = tmp.path().join("okbase-doctro");
+    std::fs::write(
+        &plugin,
+        "#!/bin/sh\nprintf '%s\\n' \"$OKBASE_BUNDLE\" \"$@\"\nexit 7\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&plugin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    for args in [
+        vec!["doctro", "--json", "argument with spaces"],
+        vec!["--json", "doctro", "--json", "argument with spaces"],
+    ] {
+        let out = Command::cargo_bin("okbase")
+            .unwrap()
+            .env("PATH", tmp.path())
+            .arg("-b")
+            .arg(tmp.path())
+            .args(&args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(7), "{out:?}");
+        assert!(out.stderr.is_empty(), "{out:?}");
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap(),
+            format!(
+                "{}\n--json\nargument with spaces\n",
+                tmp.path().canonicalize().unwrap().display()
+            )
+        );
+    }
+}
+
+#[test]
 fn modules_and_index() {
     // Repository fixtures are not shipped in registry packages.
     if !Path::new(env!("CARGO_MANIFEST_DIR"))

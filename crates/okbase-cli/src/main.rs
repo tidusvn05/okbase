@@ -2043,7 +2043,14 @@ fn run_plugin(args: &[String], bundle: Option<&Path>) -> Result<ExitCode> {
             status.code().unwrap_or(1).clamp(0, 255) as u8
         )),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            bail!("unknown command `{name}` (no `{program}` plugin in PATH); see `okbase --help`")
+            let error = <Cli as clap::CommandFactory>::command().error(
+                clap::error::ErrorKind::InvalidSubcommand,
+                format!(
+                    "unknown command `{name}` (no `{program}` plugin in PATH); see `okbase --help`"
+                ),
+            );
+            error.print()?;
+            Ok(ExitCode::from(error.exit_code() as u8))
         }
         Err(e) => Err(e).with_context(|| format!("running {program}")),
     }
